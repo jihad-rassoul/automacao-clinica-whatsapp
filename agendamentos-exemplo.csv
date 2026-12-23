@@ -1,0 +1,9 @@
+paciente,profissional,especialidade,data_hora,telefone,status
+Maria Silva (fictícia),Dra. Ana Souza,Odontologia,2026-12-24 09:00,11999990001,agendada
+João Santos (fictício),Dra. Ana Souza,Odontologia,2026-12-24 09:15,11999990002,agendada
+Carla Oliveira (fictícia),Dr. Bruno Lima,Clínica Geral,2026-12-24 10:30,11999990003,confirmada
+Pedro Costa (fictício),Dr. Bruno Lima,Clínica Geral,2026-12-24 11:00,11999990004,pendente
+Luciana Alves (fictícia),Dra. Ana Souza,Odontologia,2026-12-23 08:30,11999990005,agendada
+Rafael Mendes (fictício),Dr. Bruno Lima,Clínica Geral,2026-12-22 14:00,11999990006,nao_confirmada
+Fernanda Rocha (fictícia),Dra. Ana Souza,Odontologia,2026-12-26 09:00,11999990007,agendada
+Thiago Pereira (fictício),Dr. Bruno Lima,Clínica Geral,2026-12-24 15:00,11999990008,cancelada
