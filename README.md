@@ -1,5 +1,7 @@
 # Automação de Lembretes de Clínica no WhatsApp (Python)
 
+[![CI](https://github.com/jihad-rassoul/automacao-clinica-whatsapp/actions/workflows/ci.yml/badge.svg)](https://github.com/jihad-rassoul/automacao-clinica-whatsapp/actions/workflows/ci.yml)
+
 > Projeto de portfólio/demonstração, com dados 100% fictícios.
 > Ele **não envia mensagens sozinho** — prepara as mensagens e os
 > links para a recepção revisar e enviar com um clique.
@@ -25,6 +27,27 @@ A automação lê a agenda (CSV ou JSON) e, para a data de referência:
 4. **Lista as vencidas sem confirmação** — consultas passadas que
    nunca confirmaram, para a recepção fazer follow-up/remarcar.
 5. **Gera o relatório do dia** em Markdown, resumido e direto.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    A[Agenda CSV/JSON] --> B[carregar_agendamentos<br/>valida campos e datas,<br/>erro aponta a linha]
+    B --> C[Regras puras e testáveis<br/>precisa_lembrete · conflitos<br/>vencidas sem confirmação]
+    C --> D[Deduplicação<br/>mesma consulta 2x na planilha<br/>= 1 lembrete só]
+    D --> E[Relatório Markdown<br/>mensagens + links wa.me<br/>para a recepção revisar]
+```
+
+## Decisões técnicas e trade-offs
+
+| Decisão | Por quê | Trade-off |
+|---|---|---|
+| **Não envia** mensagem: gera link `wa.me` para revisão humana | Evita disparo em massa/spam e mensagem errada para paciente; recepção mantém o controle | Um clique por paciente. Envio automático exigiria API oficial do WhatsApp Business (custo + aprovação) |
+| Regras como funções puras com data de referência injetável | Teste determinístico sem depender do relógio; a regra "amanhã e não confirmada" fica isolada e legível | — |
+| Deduplicação por (telefone, profissional, horário) | Exportação de agenda duplicada é comum; paciente não pode receber 2 lembretes iguais | Duas consultas reais idênticas no mesmo horário com o mesmo profissional viram uma — e isso também é conflito, apontado no relatório |
+| Erro de entrada aponta linha e campo | Recepção corrige a planilha sem precisar de programador | Falha no primeiro erro, não acumula todos |
+| CSV **ou** JSON de entrada, só biblioteca padrão | Clínica exporta planilha; sistema exporta JSON. Zero instalação | Sem banco de dados: cada execução é uma foto da agenda, sem histórico |
+| Log em `stderr`, relatório em `stdout`/arquivo | Dá para redirecionar o relatório sem poluir com log | — |
 
 ## Como rodar
 
@@ -87,7 +110,9 @@ Data de referência: 23/12/2026 (lembretes para 24/12/2026)
 python3 -m unittest -v
 ```
 
-11 testes cobrindo: quem recebe lembrete, consulta confirmada não
+CI roda os testes e o exemplo em Python 3.11–3.13 a cada push.
+
+14 testes cobrindo: quem recebe lembrete, consulta confirmada não
 recebe, conflito de horário (mesmo profissional x profissionais
 diferentes), montagem da mensagem e do link `wa.me`, follow-up de
 vencidas e o relatório completo a partir do CSV de exemplo.

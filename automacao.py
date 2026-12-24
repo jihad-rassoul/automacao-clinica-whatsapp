@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import logging
 import json
 import re
 import sys
@@ -26,6 +27,8 @@ from urllib.parse import quote
 
 # Status que ainda precisam de confirmação do paciente.
 STATUS_PENDENTES = {"agendada", "pendente", "nao_confirmada", "não_confirmada"}
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -65,17 +68,29 @@ def carregar_agendamentos(caminho: Path) -> list[Agendamento]:
         raise ValueError("Formato não suportado: use um arquivo .csv ou .json")
 
     agendamentos = []
-    for registro in registros:
+    for numero, registro in enumerate(registros, start=2):  # linha 1 = cabeçalho
+        faltando = [c for c in ("paciente", "profissional", "data_hora", "telefone", "status")
+                    if not str(registro.get(c) or "").strip()]
+        if faltando:
+            raise ValueError(f"linha {numero}: campos obrigatórios vazios: {', '.join(faltando)}")
+        try:
+            data_hora = _parse_data_hora(registro["data_hora"])
+        except ValueError:
+            raise ValueError(
+                f"linha {numero}: data_hora inválida {registro['data_hora']!r} "
+                "(esperado AAAA-MM-DD HH:MM)"
+            ) from None
         agendamentos.append(
             Agendamento(
                 paciente=registro["paciente"].strip(),
                 profissional=registro["profissional"].strip(),
-                especialidade=registro.get("especialidade", "").strip(),
-                data_hora=_parse_data_hora(registro["data_hora"]),
+                especialidade=(registro.get("especialidade") or "").strip(),
+                data_hora=data_hora,
                 telefone=str(registro["telefone"]).strip(),
                 status=registro["status"].strip(),
             )
         )
+    log.info("%d agendamentos carregados de %s", len(agendamentos), caminho)
     # Agenda ordenada facilita o relatório e a detecção de conflitos.
     return sorted(agendamentos, key=lambda a: (a.data_hora, a.profissional))
 
@@ -163,7 +178,17 @@ def gerar_relatorio(
     clinica: str = "Clínica Exemplo",
 ) -> str:
     """Relatório resumido do dia em Markdown, pronto para a recepção."""
-    lembretes = [a for a in agendamentos if precisa_lembrete(a, referencia)]
+    vistos: set[tuple[str, str, datetime]] = set()
+    lembretes = []
+    for a in agendamentos:
+        if not precisa_lembrete(a, referencia):
+            continue
+        chave = (limpar_telefone(a.telefone), a.profissional, a.data_hora)
+        if chave in vistos:
+            log.warning("lembrete duplicado ignorado: %s %s", a.paciente, a.data_hora)
+            continue
+        vistos.add(chave)
+        lembretes.append(a)
     vencidas = vencidas_sem_confirmacao(agendamentos, referencia)
     conflitos = detectar_conflitos(agendamentos)
     confirmadas_amanha = [
@@ -249,6 +274,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Salvar o relatório neste arquivo (padrão: imprimir na tela)",
     )
     args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s", stream=sys.stderr)
 
     referencia = (
         datetime.strptime(args.data, "%Y-%m-%d").date() if args.data else date.today()

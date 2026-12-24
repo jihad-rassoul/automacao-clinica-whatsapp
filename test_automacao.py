@@ -115,3 +115,34 @@ class TestRelatorio(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRobustez(unittest.TestCase):
+    def test_lembrete_duplicado_na_planilha_gera_uma_mensagem(self):
+        # Mesma consulta exportada 2x não pode virar 2 WhatsApps pro paciente.
+        duplicada = consulta()
+        relatorio = gerar_relatorio([duplicada, consulta()], REFERENCIA)
+        self.assertIn("Lembretes para enviar hoje: 1", relatorio)
+
+    def test_csv_com_campo_vazio_aponta_a_linha(self):
+        import tempfile
+        csv_ruim = ("paciente,profissional,especialidade,data_hora,telefone,status\n"
+                    "Maria Silva,Dra. Ana,Odonto,2026-12-24 09:00,,agendada\n")
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False) as f:
+            f.write(csv_ruim)
+            caminho = Path(f.name)
+        with self.assertRaises(ValueError) as ctx:
+            carregar_agendamentos(caminho)
+        self.assertIn("linha 2", str(ctx.exception))
+        self.assertIn("telefone", str(ctx.exception))
+
+    def test_csv_com_data_invalida_aponta_a_linha(self):
+        import tempfile
+        csv_ruim = ("paciente,profissional,especialidade,data_hora,telefone,status\n"
+                    "Maria Silva,Dra. Ana,Odonto,24/12/2026 09:00,11999990001,agendada\n")
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False) as f:
+            f.write(csv_ruim)
+            caminho = Path(f.name)
+        with self.assertRaises(ValueError) as ctx:
+            carregar_agendamentos(caminho)
+        self.assertIn("linha 2", str(ctx.exception))
